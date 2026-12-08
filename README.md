@@ -9,6 +9,27 @@ vật lý người chơi góc nhìn thứ nhất, chu kỳ ngày/đêm và cây 
 > đồ hoạ hay nội dung có bản quyền của Minecraft. Các cơ chế quen thuộc của thể loại voxel
 > (khối, chunk, trọng lực, va chạm AABB, raycast đào/đặt) được tự triển khai lại.
 
+## Chơi trên điện thoại (APK)
+
+Repo có sẵn project Android trong thư mục `android/` và GitHub Actions workflow
+`.github/workflows/build-apk.yml`: mỗi lần push lên `main`, Actions tự build APK.
+
+Tải APK: vào tab **Actions** của repo → run *Build Android APK* mới nhất → mục
+**Artifacts** → tải `VoxelCraft-APK` → cài file `app-debug.apk` trên điện thoại
+(cần bật "cài ứng dụng không rõ nguồn gốc" cho trình duyệt/file manager).
+APK đóng gói sẵn toàn bộ game (kèm Three.js) nên **chơi offline**, không cần mạng.
+
+Điều khiển cảm ứng: cần ảo bên trái để đi, vuốt nửa phải màn hình để nhìn,
+nút NHẢY / ĐÀO (giữ để đào liên tục) / ĐẶT / BAY, chạm ô hotbar để chọn vật phẩm.
+
+## Âm thanh & vật phẩm
+
+- **Hiệu ứng âm thanh tự tổng hợp** bằng Web Audio (không dùng sample của game nào):
+  đào khối theo chất liệu (đá/kính/lá/đất khác nhau), đặt khối, bước chân, nhảy xuống nước.
+- **Hệ thống vật phẩm:** đào khối thu vật phẩm vào hotbar (cỏ rớt thành đất), đặt khối
+  tiêu hao 1 vật phẩm, hết sẽ không đặt được và có tiếng báo. Có thêm vật phẩm gốc:
+  **Đuốc** (khối phát sáng) và khối **Tuyết**.
+
 ## Cách chơi
 
 Mở `index.html` qua một static server:
@@ -56,7 +77,8 @@ src/main.js     # Toàn bộ engine: noise, world/chunk, mesh, physics, input
 
 ## Công nghệ
 
-[Three.js](https://threejs.org/) qua CDN (import map), JavaScript thuần — không cần build.
+[Three.js](https://threejs.org/) được đóng gói sẵn trong `src/three.module.js` (bản MIT),
+JavaScript thuần — không cần build, chơi offline trong APK.
 
 ## Giấy phép
 

@@ -21,20 +21,41 @@
   #start h1 { margin:0; font-size:42px; letter-spacing:1px; }
   #start p { max-width:560px; line-height:1.55; margin:0; }
   #start button { font-size:18px; padding:12px 28px; cursor:pointer; border:0; border-radius:8px; background:#58a83c; color:#fff; }
+  .slot { position:relative; }
+  .count { position:absolute; right:3px; bottom:2px; color:#fff; font-size:12px; font-weight:700; text-shadow:0 1px 2px #000; }
+  /* Mobile touch controls (shown only on touch devices, toggled by JS) */
+  #touch { display:none; position:fixed; inset:0; z-index:6; pointer-events:none; touch-action:none; }
+  body.touch #touch { display:block; }
+  body.touch { overscroll-behavior:none; }
+  #stick { position:absolute; left:26px; bottom:96px; width:118px; height:118px; border-radius:50%;
+    background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35); pointer-events:auto; touch-action:none; }
+  #stickKnob { position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
+    background:rgba(255,255,255,.45); transform:translate(-50%,-50%); }
+  .tbtn { position:absolute; width:62px; height:62px; border-radius:50%; border:2px solid rgba(255,255,255,.35);
+    background:rgba(0,0,0,.35); color:#fff; font-size:13px; font-weight:700; pointer-events:auto; touch-action:none; }
+  #btnJump { right:26px; bottom:96px; }
+  #btnBreak { right:100px; bottom:150px; }
+  #btnPlace { right:100px; bottom:70px; }
+  #btnFly { right:26px; bottom:176px; width:52px; height:52px; }
 </style>
-<script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
-</script>
 </head>
 <body>
 <div id="app"></div>
 <div id="crosshair">+</div>
 <div id="info"></div>
 <div id="hotbar"></div>
+<div id="touch">
+  <div id="stick"><div id="stickKnob"></div></div>
+  <button class="tbtn" id="btnJump">NHẢY</button>
+  <button class="tbtn" id="btnBreak">ĐÀO</button>
+  <button class="tbtn" id="btnPlace">ĐẶT</button>
+  <button class="tbtn" id="btnFly">BAY</button>
+</div>
 <div id="start">
   <h1>VOXELCRAFT</h1>
-  <p>Thế giới voxel mở vô hạn theo chiều ngang. WASD di chuyển, Space nhảy, chuột trái đào,
-     chuột phải đặt khối, phím 1–9 chọn khối, F bật/tắt bay, Shift chạy nhanh.</p>
+  <p>Thế giới voxel mở vô hạn theo chiều ngang. Trên máy tính: WASD di chuyển, Space nhảy, chuột trái đào,
+     chuột phải đặt khối, phím 1–9 chọn khối, F bật/tắt bay. Trên điện thoại: cần điều khiển ảo bên trái,
+     vuốt bên phải để nhìn, nút NHẢY / ĐÀO / ĐẶT / BAY bên phải.</p>
   <button id="play">Chơi</button>
   <p style="font-size:13px;opacity:.8">Dự án gốc lấy cảm hứng từ thể loại voxel sandbox — không dùng tài sản của Minecraft.</p>
 </div>

@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
+android {
+    namespace 'com.voxelcraft.game'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.voxelcraft.game'
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName '1.1.0'
+    }
+}
+
+// Bundle the web game (repo root index.html + src/) into the APK assets,
+// so there is a single source of truth for the game.
+tasks.register('copyWebAssets', Copy) {
+    from(rootProject.projectDir.parentFile) {
+        include 'index.html'
+        include 'src/**'
+    }
+    into layout.projectDirectory.dir('src/main/assets/www')
+}
+tasks.named('preBuild') { dependsOn 'copyWebAssets' }

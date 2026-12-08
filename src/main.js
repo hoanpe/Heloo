@@ -1,7 +1,7 @@
 // VoxelCraft — original voxel sandbox engine (written from scratch).
 // Infinite horizontal chunked terrain, AABB voxel physics, DDA raycast
 // block break/place, day/night cycle. No third-party game assets.
-import * as THREE from 'three';
+import * as THREE from './three.module.js'; // bundled locally — the APK plays fully offline
 
 // ---------- Config ----------
 const CHUNK = 16;          // blocks per chunk (x,z)
@@ -42,7 +42,7 @@ function terrainHeight(x, z) {
 }
 
 // ---------- Blocks ----------
-export const B = { AIR:0, GRASS:1, DIRT:2, STONE:3, SAND:4, LOG:5, LEAVES:6, PLANK:7, GLASS:8, BRICK:9, WATER:10, BEDROCK:11 };
+export const B = { AIR:0, GRASS:1, DIRT:2, STONE:3, SAND:4, LOG:5, LEAVES:6, PLANK:7, GLASS:8, BRICK:9, WATER:10, BEDROCK:11, TORCH:12, SNOW:13 };
 // Original procedural colours (no game textures are used).
 const COLORS = {
   [B.GRASS]: { top:0x6abe30, side:0x7a5a34, bottom:0x7a5a34 },
@@ -51,10 +51,11 @@ const COLORS = {
   [B.LEAVES]:{ all:0x3f7d26 }, [B.PLANK]: { all:0xb08d57 },
   [B.GLASS]: { all:0xcfeef5 }, [B.BRICK]: { all:0x9c4a38 },
   [B.WATER]: { all:0x3f76e4 }, [B.BEDROCK]: { all:0x3a3a3a },
+  [B.TORCH]: { all:0xffc93c }, [B.SNOW]: { all:0xf4f8fb },
 };
-const SOLID = new Set([B.GRASS,B.DIRT,B.STONE,B.SAND,B.LOG,B.LEAVES,B.PLANK,B.GLASS,B.BRICK,B.BEDROCK]);
-const HOTBAR = [B.GRASS,B.DIRT,B.STONE,B.PLANK,B.LOG,B.LEAVES,B.SAND,B.GLASS,B.BRICK];
-const NAMES = { [B.GRASS]:'Cỏ',[B.DIRT]:'Đất',[B.STONE]:'Đá',[B.PLANK]:'Ván gỗ',[B.LOG]:'Gỗ',[B.LEAVES]:'Lá',[B.SAND]:'Cát',[B.GLASS]:'Kính',[B.BRICK]:'Gạch' };
+const SOLID = new Set([B.GRASS,B.DIRT,B.STONE,B.SAND,B.LOG,B.LEAVES,B.PLANK,B.GLASS,B.BRICK,B.BEDROCK,B.TORCH,B.SNOW]);
+const HOTBAR = [B.GRASS,B.DIRT,B.STONE,B.PLANK,B.LOG,B.LEAVES,B.SAND,B.GLASS,B.BRICK,B.TORCH];
+const NAMES = { [B.GRASS]:'Cỏ',[B.DIRT]:'Đất',[B.STONE]:'Đá',[B.PLANK]:'Ván gỗ',[B.LOG]:'Gỗ',[B.LEAVES]:'Lá',[B.SAND]:'Cát',[B.GLASS]:'Kính',[B.BRICK]:'Gạch',[B.TORCH]:'Đuốc',[B.SNOW]:'Tuyết' };
 
 // ---------- World storage ----------
 const chunks = new Map();           // "cx,cz" -> Uint8Array(CHUNK*WORLD_H*CHUNK)
@@ -145,6 +146,7 @@ function faceColor(b, side) {
   const def = COLORS[b] || { all:0xffffff };
   const hex = def[side] ?? def.all ?? 0xffffff;
   const c = new THREE.Color(hex);
+  if (b === B.TORCH) return c.multiplyScalar(1.7); // glowing look, no dynamic light cost
   if (side === 'bottom') c.multiplyScalar(0.72); else if (side === 'side') c.multiplyScalar(0.88);
   return c;
 }
@@ -272,7 +274,9 @@ HOTBAR.forEach((b, i) => {
   const d = document.createElement('div'); d.className = 'slot';
   const s = document.createElement('div'); s.className = 'swatch';
   s.style.background = '#' + new THREE.Color(COLORS[b].top ?? COLORS[b].all).getHexString();
-  s.title = NAMES[b]; d.appendChild(s); d.onclick = () => select(i); hotbarEl.appendChild(d);
+  s.title = NAMES[b]; d.appendChild(s);
+  const c = document.createElement('span'); c.className = 'count'; c.textContent = '32'; d.appendChild(c);
+  d.onclick = () => select(i); hotbarEl.appendChild(d);
 });
 select(0);
 document.getElementById('play').onclick = () => renderer.domElement.requestPointerLock();
@@ -284,28 +288,129 @@ addEventListener('mousemove', e => {
   yaw -= e.movementX * 0.0022; pitch -= e.movementY * 0.0022;
   pitch = Math.max(-1.55, Math.min(1.55, pitch));
 });
+// ---------- Original synthesized sound effects (Web Audio, no samples) ----------
+let actx = null;
+function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
+function noiseBurst(dur, freq, gain = 0.18, type = 'lowpass') {
+  try {
+    const ac = audio(), n = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+    const g = ac.createGain(); g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+  } catch {}
+}
+function blip(freq, dur = 0.07, gain = 0.12, type = 'square') {
+  try {
+    const ac = audio(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  } catch {}
+}
+// Material-flavoured original effects: pitch/depth vary by block type.
+function sfxBreak(b) { if (b === B.GLASS) { blip(1900, .12, .1, 'sine'); noiseBurst(.12, 4000, .1, 'highpass'); } else if (b === B.STONE || b === B.BRICK || b === B.BEDROCK) noiseBurst(.16, 500, .22); else if (b === B.LEAVES) noiseBurst(.12, 2400, .12, 'bandpass'); else noiseBurst(.13, 900, .18); }
+function sfxPlace() { blip(220, .06, .14); noiseBurst(.05, 1200, .07); }
+function sfxStep() { noiseBurst(.05, 600, .045); }
+function sfxSplash() { noiseBurst(.35, 900, .16); blip(300, .2, .05, 'sine'); }
+function sfxDeny() { blip(140, .12, .12, 'sawtooth'); }
+
+// ---------- Inventory: breaking yields the item, placing consumes it ----------
+const inventory = new Map(HOTBAR.map(b => [b, 32]));
+function refreshHotbar() {
+  [...hotbarEl.children].forEach((el, i) => {
+    const c = el.querySelector('.count'); if (c) c.textContent = inventory.get(HOTBAR[i]) ?? 0;
+  });
+}
+function breakBlock(hit) {
+  if (!hit || hit.block === B.BEDROCK) return;
+  setBlock(hit.x, hit.y, hit.z, B.AIR);
+  const drop = hit.block === B.GRASS ? B.DIRT : hit.block; // grass yields dirt, like the genre convention
+  if (inventory.has(drop)) { inventory.set(drop, inventory.get(drop) + 1); refreshHotbar(); }
+  sfxBreak(hit.block);
+}
+function placeBlock(hit) {
+  if (!hit) return;
+  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+  const item = HOTBAR[selected];
+  if ((inventory.get(item) ?? 0) <= 0) { sfxDeny(); return; }
+  // Don't place inside the player's own body.
+  const overlap = Math.abs(x + 0.5 - player.pos.x) < 0.8 && Math.abs(z + 0.5 - player.pos.z) < 0.8 &&
+                  y >= Math.floor(player.pos.y) && y < Math.floor(player.pos.y + player.h);
+  const target = getBlock(x, y, z);
+  if (!overlap && (target === B.AIR || target === B.WATER)) {
+    setBlock(x, y, z, item);
+    inventory.set(item, inventory.get(item) - 1); refreshHotbar();
+    sfxPlace();
+  }
+}
+let holdingBreak = false;
 addEventListener('mousedown', e => {
   if (!document.pointerLockElement) return;
-  const hit = currentHit(); if (!hit) return;
-  if (e.button === 0 && hit.block !== B.BEDROCK) setBlock(hit.x, hit.y, hit.z, B.AIR);
-  if (e.button === 2) {
-    const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
-    // Don't place inside the player's own body.
-    const overlap = Math.abs(x + 0.5 - player.pos.x) < 0.8 && Math.abs(z + 0.5 - player.pos.z) < 0.8 &&
-                    y >= Math.floor(player.pos.y) && y < Math.floor(player.pos.y + player.h);
-    const target = getBlock(x, y, z);
-    if (!overlap && (target === B.AIR || target === B.WATER)) setBlock(x, y, z, HOTBAR[selected]);
-  }
+  audio();
+  if (e.button === 0) { holdingBreak = true; breakBlock(currentHit()); }
+  if (e.button === 2) placeBlock(currentHit());
 });
+addEventListener('mouseup', e => { if (e.button === 0) holdingBreak = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 function currentHit() {
   const dir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   return raycast(camera.position.clone(), dir.normalize(), 7);
 }
 
+// ---------- Touch controls (phones / tablets) ----------
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+let joyX = 0, joyY = 0, touchBreak = false;
+const stick = document.getElementById('stick'), knob = document.getElementById('stickKnob');
+let stickId = null;
+function stickMove(t) {
+  const r = stick.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
+  let dx = (t.clientX - cx) / (r.width/2), dy = (t.clientY - cy) / (r.height/2);
+  const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+  joyX = dx; joyY = dy;
+  knob.style.transform = `translate(calc(-50% + ${dx*32}px), calc(-50% + ${dy*32}px))`;
+}
+stick.addEventListener('touchstart', e => { audio(); stickId = e.changedTouches[0].identifier; stickMove(e.changedTouches[0]); e.preventDefault(); }, { passive:false });
+addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (t.identifier === stickId) stickMove(t);
+}, { passive:true });
+addEventListener('touchend', e => {
+  for (const t of e.changedTouches) if (t.identifier === stickId) { stickId = null; joyX = joyY = 0; knob.style.transform = 'translate(-50%,-50%)'; }
+});
+// Look around: drag on the right half of the canvas.
+let lookId = null, lookLX = 0, lookLY = 0;
+renderer.domElement.addEventListener('touchstart', e => {
+  audio();
+  for (const t of e.changedTouches) if (t.clientX > innerWidth * 0.4 && lookId === null) { lookId = t.identifier; lookLX = t.clientX; lookLY = t.clientY; }
+}, { passive:true });
+renderer.domElement.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (t.identifier === lookId) {
+    yaw -= (t.clientX - lookLX) * 0.005; pitch -= (t.clientY - lookLY) * 0.005;
+    pitch = Math.max(-1.55, Math.min(1.55, pitch)); lookLX = t.clientX; lookLY = t.clientY;
+  }
+}, { passive:true });
+addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; });
+function bindHold(id, on, off) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e => { audio(); on(); e.preventDefault(); }, { passive:false });
+  el.addEventListener('touchend', e => { if (off) off(); e.preventDefault(); }, { passive:false });
+}
+bindHold('btnJump', () => keys.Space = true, () => keys.Space = false);
+bindHold('btnBreak', () => { touchBreak = true; breakBlock(currentHit()); }, () => touchBreak = false);
+bindHold('btnPlace', () => placeBlock(currentHit()));
+bindHold('btnFly', () => player.fly = !player.fly);
+if (isTouch) document.getElementById('play').onclick = () => {
+  audio(); document.getElementById('start').style.display = 'none';
+};
+
 // ---------- Main loop ----------
 const info = document.getElementById('info');
 let last = performance.now(), dayT = 0.32; // 0..1, starts in the morning
+let breakTimer = 0, stepTimer = 0, wasInWater = false;
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -317,7 +422,9 @@ function tick(now) {
   const move = new THREE.Vector3();
   if (keys.KeyW) move.add(fwd); if (keys.KeyS) move.sub(fwd);
   if (keys.KeyD) move.add(right); if (keys.KeyA) move.sub(right);
-  if (move.lengthSq()) move.normalize().multiplyScalar(speed);
+  if (joyX || joyY) { move.addScaledVector(fwd, -joyY); move.addScaledVector(right, joyX); }
+  if (move.lengthSq() > 1) move.normalize();
+  move.multiplyScalar(speed);
   const swimming = inWater() && !player.fly;
   if (player.fly) {
     player.vel.set(move.x, keys.Space ? speed : keys.ShiftLeft ? -speed : 0, move.z);
@@ -338,8 +445,14 @@ function tick(now) {
   if (player.pos.y < -10) { player.pos.y = terrainHeight(Math.floor(player.pos.x), Math.floor(player.pos.z)) + 2; player.vel.y = 0; }
   camera.position.set(player.pos.x, player.pos.y + player.eye, player.pos.z);
   camera.rotation.set(0, 0, 0); camera.rotateY(yaw); camera.rotateX(pitch);
+  // Hold-to-break repeats, footsteps and splash (original synth effects)
+  if (holdingBreak || touchBreak) { breakTimer += dt; if (breakTimer > 0.22) { breakTimer = 0; breakBlock(currentHit()); } } else breakTimer = 0.18;
+  const swimmingNow = inWater();
+  if (swimmingNow && !wasInWater && player.vel.y < -3) sfxSplash();
+  wasInWater = swimmingNow;
+  if (player.onGround && (Math.abs(player.vel.x) + Math.abs(player.vel.z)) > 1) { stepTimer += dt; if (stepTimer > 0.38) { stepTimer = 0; sfxStep(); } }
   // Highlight
-  const hit = document.pointerLockElement ? currentHit() : null;
+  const hit = (document.pointerLockElement || isTouch) ? currentHit() : null;
   if (hit) { hl.visible = true; hl.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5); } else hl.visible = false;
   // Day/night + clouds
   dayT = (dayT + dt / 240) % 1;
