@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VoxelCraft — Open-World Voxel Sandbox</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#87bfe8; font-family:system-ui, sans-serif; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+  #crosshair { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); color:#fff;
+    font-size:22px; text-shadow:0 0 4px #000; pointer-events:none; z-index:5; }
+  #hotbar { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); display:flex; gap:4px; z-index:5; }
+  .slot { width:46px; height:46px; border:2px solid rgba(0,0,0,.55); background:rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center; }
+  .slot.sel { border-color:#fff; }
+  .swatch { width:32px; height:32px; }
+  #info { position:fixed; left:10px; top:10px; color:#fff; text-shadow:0 1px 3px #000; font-size:13px; z-index:5; white-space:pre-line; }
+  #start { position:fixed; inset:0; background:rgba(10,18,28,.72); color:#fff; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:20px; }
+  #start h1 { margin:0; font-size:42px; letter-spacing:1px; }
+  #start p { max-width:560px; line-height:1.55; margin:0; }
+  #start button { font-size:18px; padding:12px 28px; cursor:pointer; border:0; border-radius:8px; background:#58a83c; color:#fff; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="crosshair">+</div>
+<div id="info"></div>
+<div id="hotbar"></div>
+<div id="start">
+  <h1>VOXELCRAFT</h1>
+  <p>Thế giới voxel mở vô hạn theo chiều ngang. WASD di chuyển, Space nhảy, chuột trái đào,
+     chuột phải đặt khối, phím 1–9 chọn khối, F bật/tắt bay, Shift chạy nhanh.</p>
+  <button id="play">Chơi</button>
+  <p style="font-size:13px;opacity:.8">Dự án gốc lấy cảm hứng từ thể loại voxel sandbox — không dùng tài sản của Minecraft.</p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
