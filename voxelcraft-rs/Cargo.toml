@@ -1,0 +1,32 @@
+[package]
+name = "voxelcraft-rs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "VoxelCraft RS — an original, high-performance voxel game engine written in Rust (wgpu). No Mojang code or assets."
+readme = "README.md"
+
+[dependencies]
+wgpu = "0.20"
+winit = "0.30"
+glam = "0.29"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.3"
+rayon = "1"
+
+# ---------------------------------------------------------------------------
+# Release profile tuned for maximum runtime performance:
+#   opt-level = 3        -> all LLVM optimisations (same as -O3 in C)
+#   lto = "thin"         -> link-time optimisation across crates, fast to link
+#   codegen-units = 1    -> whole crate in one codegen unit: better inlining
+#                           and optimisation (slower compile, faster binary)
+#   panic = "abort"      -> no unwinding tables / landing pads: smaller and
+#                           slightly faster binary (a panic aborts the process)
+#   strip = true         -> drop debug symbols from the shipped binary
+# ---------------------------------------------------------------------------
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
